@@ -26,20 +26,11 @@ static bool s_show_local = false;
 
 static void estimate_update_proc(Layer *layer, GContext *ctx) {
     GRect bounds = layer_get_bounds(layer);
-    int width = bounds.size.w;
     int height = bounds.size.h;
 
     graphics_context_set_fill_color(ctx, COLOR_BG);
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
 
-    // Banner: same status-bar geometry as the game, blue aux-view color.
-    graphics_context_set_fill_color(ctx, GColorBlue);
-    graphics_fill_rect(ctx, GRect(0, 0, width, 25), 0, GCornerNone);
-    graphics_context_set_text_color(ctx, GColorWhite);
-    graphics_draw_text(ctx, "Estimate",
-                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(5, 0, 110, 20), GTextOverflowModeWordWrap,
-                       GTextAlignmentLeft, NULL);
     char score[32];
     if (s_have_server || s_show_local) {
         int rel_10x = (current_player == BLACK) ? s_diff_10x : -s_diff_10x;
@@ -60,14 +51,6 @@ static void estimate_update_proc(Layer *layer, GContext *ctx) {
     } else {
         snprintf(score, sizeof(score), "...");
     }
-    // Score box erases the title underneath, so the two zones never garble.
-    graphics_context_set_fill_color(ctx, GColorBlue);
-    graphics_fill_rect(ctx, GRect(width - 115, 0, 115, 25), 0, GCornerNone);
-    graphics_context_set_text_color(ctx, GColorWhite);
-    graphics_draw_text(ctx, score,
-                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(width - 115, 0, 110, 20), GTextOverflowModeWordWrap,
-                       GTextAlignmentRight, NULL);
 
     // Board background (same geometry as the game board).
     graphics_context_set_stroke_color(ctx, COLOR_GRID);
@@ -77,6 +60,10 @@ static void estimate_update_proc(Layer *layer, GContext *ctx) {
                              BOARD_SIZE * CELL_SIZE + 2,
                              height - (BOARD_ORIGIN_Y - 1)),
                        0, GCornerNone);
+
+    // Banner: same status-bar geometry as the game, blue aux-view color.
+    board_draw_status(ctx, bounds, GColorBlue, GColorWhite, "Estimate", score,
+                      110);
 
     // Grid lines.
     for (int i = 0; i < BOARD_SIZE; i++) {

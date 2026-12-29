@@ -25,6 +25,22 @@ static AppTimer *s_error_timer = NULL;
 
 void dialogs_init(Layer *canvas_layer) { s_canvas_layer = canvas_layer; }
 
+// Short messages start at the top edge, which a round display cuts off:
+// there, move the text layer down to center its text vertically. Call it
+// again when the text changes. bg_color fills the area the layer leaves.
+static void center_message(Window *window, TextLayer *text_layer,
+                           GColor bg_color) {
+#ifdef PBL_ROUND
+    Layer *layer = text_layer_get_layer(text_layer);
+    GRect frame = layer_get_bounds(window_get_root_layer(window));
+    int text_h = text_layer_get_content_size(text_layer).h;
+    // 4px up: Gothic glyphs sit low in their line box.
+    frame.origin.y = (frame.size.h - text_h) / 2 - 4;
+    layer_set_frame(layer, frame);
+    window_set_background_color(window, bg_color);
+#endif
+}
+
 // Dialog Window Handlers
 static void dialog_window_load(Window *window) {
     Layer *window_layer = window_get_root_layer(window);
@@ -44,6 +60,8 @@ static void dialog_window_load(Window *window) {
         text_layer_set_background_color(s_dialog_text_layer, GColorWhite);
         text_layer_set_text_color(s_dialog_text_layer, GColorBlack);
     }
+    center_message(window, s_dialog_text_layer,
+                   s_dialog_is_error ? GColorRed : GColorWhite);
 
     layer_add_child(window_layer, text_layer_get_layer(s_dialog_text_layer));
 }
@@ -114,6 +132,12 @@ static void scroll_dialog_window_load(Window *window) {
     Layer *window_layer = window_get_root_layer(window);
     GRect bounds = layer_get_bounds(window_layer);
 
+#ifdef PBL_ROUND
+    // Skip the narrow top and bottom of the circle, where only a word or two
+    // fits per line. Leaves 216px: 12 full lines per page.
+    bounds = grect_inset(bounds, GEdgeInsets(22, 0));
+#endif
+
     s_scroll_layer = scroll_layer_create(bounds);
     s_scroll_text_layer = text_layer_create(GRect(0, 0, bounds.size.w, 2000));
     text_layer_set_text(s_scroll_text_layer,
@@ -126,20 +150,30 @@ static void scroll_dialog_window_load(Window *window) {
     text_layer_set_background_color(s_scroll_text_layer, GColorWhite);
     text_layer_set_text_color(s_scroll_text_layer, GColorBlack);
 
+    scroll_layer_add_child(s_scroll_layer,
+                           text_layer_get_layer(s_scroll_text_layer));
+    layer_add_child(window_layer, scroll_layer_get_layer(s_scroll_layer));
+
+#ifdef PBL_ROUND
+    // Wrap every line to the circle. That only holds at fixed scroll
+    // positions, so scroll by whole pages. Text flow needs the layer to be
+    // in the window already, and changes the text height.
+    scroll_layer_set_paging(s_scroll_layer, true);
+    text_layer_enable_screen_text_flow_and_paging(s_scroll_text_layer, 6);
+    GSize text_size = text_layer_get_content_size(s_scroll_text_layer);
+#else
     GSize text_size = graphics_text_layout_get_content_size(
         s_dialog_message ? s_dialog_message : "",
         fonts_get_system_font(FONT_KEY_GOTHIC_18),
         GRect(0, 0, bounds.size.w - 4, 2000), GTextOverflowModeWordWrap,
         GTextAlignmentCenter);
+#endif
 
     layer_set_bounds(text_layer_get_layer(s_scroll_text_layer),
                      GRect(0, 0, bounds.size.w, text_size.h + 10));
-    scroll_layer_add_child(s_scroll_layer,
-                           text_layer_get_layer(s_scroll_text_layer));
     scroll_layer_set_content_size(s_scroll_layer,
                                   GSize(bounds.size.w, text_size.h + 20));
     scroll_layer_set_click_config_onto_window(s_scroll_layer, window);
-    layer_add_child(window_layer, scroll_layer_get_layer(s_scroll_layer));
 }
 
 static void scroll_dialog_window_unload(Window *window) {
@@ -210,6 +244,7 @@ static void gameover_window_load(Window *window) {
                         fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
     text_layer_set_background_color(s_gameover_text_layer, GColorBlack);
     text_layer_set_text_color(s_gameover_text_layer, GColorWhite);
+    center_message(window, s_gameover_text_layer, GColorBlack);
 
     layer_add_child(window_layer, text_layer_get_layer(s_gameover_text_layer));
 }
@@ -260,6 +295,7 @@ void gameover_refresh(void) {
     static char message[128];
     gameover_build_message(message, sizeof(message));
     text_layer_set_text(s_gameover_text_layer, message);
+    center_message(s_gameover_dialog, s_gameover_text_layer, GColorBlack);
 }
 
 // Error Dialog
@@ -275,6 +311,7 @@ static void error_window_load(Window *window) {
                         fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
     text_layer_set_background_color(s_error_text_layer, GColorRed);
     text_layer_set_text_color(s_error_text_layer, GColorWhite);
+    center_message(window, s_error_text_layer, GColorRed);
 
     layer_add_child(window_layer, text_layer_get_layer(s_error_text_layer));
 }
