@@ -1,4 +1,5 @@
 #include "logs_view.h"
+#include "board_layer.h"
 #include "think_log.h"
 #include <pebble.h>
 #include <stdio.h>
@@ -15,21 +16,26 @@ static void title_update_proc(Layer *layer, GContext *ctx) {
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
     graphics_context_set_text_color(ctx, GColorWhite);
     graphics_draw_text(ctx, "Logs", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       bounds, GTextOverflowModeWordWrap, GTextAlignmentCenter,
-                       NULL);
+                       GRect(0, STATUS_TEXT_Y, bounds.size.w, 20),
+                       GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 }
 
 static void logs_window_load(Window *window) {
     GRect bounds = layer_get_bounds(window_get_root_layer(window));
-    s_title_layer = layer_create(GRect(0, 0, bounds.size.w, 25));
+    s_title_layer = layer_create(GRect(0, 0, bounds.size.w, STATUS_H));
     layer_set_update_proc(s_title_layer, title_update_proc);
     layer_add_child(window_get_root_layer(window), s_title_layer);
-    GRect scroll_bounds = GRect(0, 25, bounds.size.w, bounds.size.h - 25);
+    GRect scroll_bounds =
+        GRect(0, STATUS_H, bounds.size.w, bounds.size.h - STATUS_H);
     s_scroll_layer = scroll_layer_create(scroll_bounds);
     s_text_layer = text_layer_create(GRect(0, 0, scroll_bounds.size.w, 2000));
     text_layer_set_text(s_text_layer, s_buf);
     text_layer_set_font(s_text_layer,
                         fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD));
+    // Left-aligned lines would start outside the circle on round displays.
+    text_layer_set_text_alignment(
+        s_text_layer,
+        PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft));
     text_layer_set_overflow_mode(s_text_layer,
                                  GTextOverflowModeWordWrap);
     text_layer_set_background_color(s_text_layer, GColorWhite);
