@@ -25,6 +25,22 @@ static AppTimer *s_error_timer = NULL;
 
 void dialogs_init(Layer *canvas_layer) { s_canvas_layer = canvas_layer; }
 
+// Short messages start at the top edge, which a round display cuts off:
+// there, move the text layer down to center its text vertically. Call it
+// again when the text changes. bg_color fills the area the layer leaves.
+static void center_message(Window *window, TextLayer *text_layer,
+                           GColor bg_color) {
+#ifdef PBL_ROUND
+    Layer *layer = text_layer_get_layer(text_layer);
+    GRect frame = layer_get_bounds(window_get_root_layer(window));
+    int text_h = text_layer_get_content_size(text_layer).h;
+    // 4px up: Gothic glyphs sit low in their line box.
+    frame.origin.y = (frame.size.h - text_h) / 2 - 4;
+    layer_set_frame(layer, frame);
+    window_set_background_color(window, bg_color);
+#endif
+}
+
 // Dialog Window Handlers
 static void dialog_window_load(Window *window) {
     Layer *window_layer = window_get_root_layer(window);
@@ -44,6 +60,8 @@ static void dialog_window_load(Window *window) {
         text_layer_set_background_color(s_dialog_text_layer, GColorWhite);
         text_layer_set_text_color(s_dialog_text_layer, GColorBlack);
     }
+    center_message(window, s_dialog_text_layer,
+                   s_dialog_is_error ? GColorRed : GColorWhite);
 
     layer_add_child(window_layer, text_layer_get_layer(s_dialog_text_layer));
 }
@@ -210,6 +228,7 @@ static void gameover_window_load(Window *window) {
                         fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
     text_layer_set_background_color(s_gameover_text_layer, GColorBlack);
     text_layer_set_text_color(s_gameover_text_layer, GColorWhite);
+    center_message(window, s_gameover_text_layer, GColorBlack);
 
     layer_add_child(window_layer, text_layer_get_layer(s_gameover_text_layer));
 }
@@ -260,6 +279,7 @@ void gameover_refresh(void) {
     static char message[128];
     gameover_build_message(message, sizeof(message));
     text_layer_set_text(s_gameover_text_layer, message);
+    center_message(s_gameover_dialog, s_gameover_text_layer, GColorBlack);
 }
 
 // Error Dialog
@@ -275,6 +295,7 @@ static void error_window_load(Window *window) {
                         fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
     text_layer_set_background_color(s_error_text_layer, GColorRed);
     text_layer_set_text_color(s_error_text_layer, GColorWhite);
+    center_message(window, s_error_text_layer, GColorRed);
 
     layer_add_child(window_layer, text_layer_get_layer(s_error_text_layer));
 }
