@@ -51,9 +51,6 @@ static void estimate_update_proc(Layer *layer, GContext *ctx) {
     } else {
         snprintf(score, sizeof(score), "...");
     }
-    // Banner: same status-bar geometry as the game, blue aux-view color.
-    board_draw_status(ctx, bounds, GColorBlue, GColorWhite, "Estimate", score,
-                      110);
 
     // Board background (same geometry as the game board).
     graphics_context_set_stroke_color(ctx, COLOR_GRID);
@@ -63,6 +60,10 @@ static void estimate_update_proc(Layer *layer, GContext *ctx) {
                              BOARD_SIZE * CELL_SIZE + 2,
                              height - (BOARD_ORIGIN_Y - 1)),
                        0, GCornerNone);
+
+    // Banner: same status-bar geometry as the game, blue aux-view color.
+    board_draw_status(ctx, bounds, GColorBlue, GColorWhite, "Estimate", score,
+                      110);
 
     // Grid lines.
     for (int i = 0; i < BOARD_SIZE; i++) {

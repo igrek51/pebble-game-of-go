@@ -12,19 +12,44 @@ void board_draw_status(GContext *ctx, GRect bounds, GColor bg_color,
     GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
 
     graphics_context_set_fill_color(ctx, bg_color);
-    graphics_fill_rect(ctx, GRect(0, 0, width, 25), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(0, 0, width, STATUS_H), 0, GCornerNone);
     graphics_context_set_text_color(ctx, text_color);
-    graphics_draw_text(ctx, label, font, GRect(5, 0, 200, 20),
+
+#ifdef PBL_PLATFORM_GABBRO
+    (void)score_w;
+    // The circle is only ~104px wide at this height: "Black to move" fits in
+    // 18pt, longer labels ("White thinking 12s") step down to 14pt. The
+    // smaller font sits lower to keep the same baseline.
+    GFont label_font = font;
+    int label_y = STATUS_TEXT_Y;
+    GSize label_size = graphics_text_layout_get_content_size(
+        label, font, GRect(0, 0, width, 20), GTextOverflowModeWordWrap,
+        GTextAlignmentCenter);
+    if (label_size.w > 102) {
+        label_font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+        label_y += 4;
+    }
+    graphics_draw_text(ctx, label, label_font, GRect(0, label_y, width, 20),
+                       GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentCenter, NULL);
+
+    graphics_context_set_text_color(ctx, COLOR_GRID);
+    graphics_draw_text(ctx, score, font, GRect(0, SCORE_Y, width, 20),
+                       GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
+#else
+    graphics_draw_text(ctx, label, font, GRect(5, STATUS_TEXT_Y, 200, 20),
                        GTextOverflowModeTrailingEllipsis,
                        GTextAlignmentLeft, NULL);
 
     // Score box erases the label underneath, so the full-width left text
     // never garbles the right-aligned score.
-    graphics_fill_rect(ctx, GRect(width - score_w - 5, 0, score_w + 5, 25),
+    graphics_fill_rect(ctx,
+                       GRect(width - score_w - 5, 0, score_w + 5, STATUS_H),
                        0, GCornerNone);
     graphics_draw_text(ctx, score, font,
-                       GRect(width - score_w - 5, 0, score_w, 20),
+                       GRect(width - score_w - 5, STATUS_TEXT_Y, score_w, 20),
                        GTextOverflowModeWordWrap, GTextAlignmentRight, NULL);
+#endif
 }
 
 void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
@@ -50,7 +75,7 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
     }
 
     char left_text[32];
-    // One label system for every state: same font, same rect, same offset.
+    // One label system for every state, laid out by board_draw_status.
     // The thinking label keeps its live seconds; overflow ellipsizes exactly
     // like the regular turn label does.
     bool thinking = (ui_state == AI_THINKING);
@@ -130,8 +155,6 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
             }
         }
     }
-    board_draw_status(ctx, bounds, status_bg_color, status_text_color,
-                      left_text, right_text, score_w);
 
     // Board background
     graphics_context_set_stroke_color(ctx, COLOR_GRID);
@@ -142,13 +165,20 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
                              height - (BOARD_ORIGIN_Y - 1)),
                        0, GCornerNone);
 
+    // After the board background, which would cover the round score.
+    board_draw_status(ctx, bounds, status_bg_color, status_text_color,
+                      left_text, right_text, score_w);
+
     if (ui_state == SELECTING_ROW) {
-        int row_y = BOARD_ORIGIN_Y + selected_row * CELL_SIZE;
+        bool is_menu = (selected_row == MENU_ROW);
+        int row_y = is_menu ? MENU_ROW_Y
+                            : BOARD_ORIGIN_Y + selected_row * CELL_SIZE;
+        int row_h = is_menu ? MENU_ROW_H : CELL_SIZE;
         graphics_context_set_fill_color(ctx, COLOR_HIGHLIGHT);
         graphics_fill_rect(
             ctx,
-            GRect(BOARD_ORIGIN_X - CELL_SIZE, row_y - CELL_SIZE / 2,
-                  BOARD_SIZE * CELL_SIZE + CELL_SIZE, CELL_SIZE),
+            GRect(BOARD_ORIGIN_X - CELL_SIZE, row_y - row_h / 2,
+                  BOARD_SIZE * CELL_SIZE + CELL_SIZE, row_h),
             0, GCornerNone);
     }
 
@@ -192,14 +222,14 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
         snprintf(label, sizeof(label), "%d", BOARD_SIZE - row);
         graphics_draw_text(
             ctx, label, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-            GRect(4, BOARD_ORIGIN_Y + row * CELL_SIZE - 9, 10, 14),
+            GRect(ROW_LABEL_X, BOARD_ORIGIN_Y + row * CELL_SIZE - 9, 10, 14),
             GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
     }
 
     graphics_draw_text(ctx, "...",
                        fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD),
-                       GRect(BOARD_ORIGIN_X + CELL_SIZE * 4 - 6,
-                             BOARD_ORIGIN_Y + MENU_ROW * CELL_SIZE - 7, 12, 14),
+                       GRect(BOARD_ORIGIN_X + CELL_SIZE * 4 - 6, MENU_DOTS_Y,
+                             12, 14),
                        GTextOverflowModeWordWrap, GTextAlignmentCenter, NULL);
 
     // Hoshi points (skipped with the territory overlay: the 5 dots read
