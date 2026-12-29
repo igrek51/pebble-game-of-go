@@ -29,6 +29,12 @@
 #define COLOR_HIGHLIGHT GColorIcterine
 #define COLOR_BG GColorChromeYellow
 
+// Status banner shared by the game and the ESTIMATE view: label on the left,
+// score right-aligned in a slot of score_w pixels.
+void board_draw_status(GContext *ctx, GRect bounds, GColor bg_color,
+                       GColor text_color, const char *label,
+                       const char *score, int score_w);
+
 void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row, int selected_col);
 
 #endif

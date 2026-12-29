@@ -5,10 +5,31 @@
 #include "../logic/life.h"
 #include <pebble.h>
 
+void board_draw_status(GContext *ctx, GRect bounds, GColor bg_color,
+                       GColor text_color, const char *label,
+                       const char *score, int score_w) {
+    int width = bounds.size.w;
+    GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+
+    graphics_context_set_fill_color(ctx, bg_color);
+    graphics_fill_rect(ctx, GRect(0, 0, width, 25), 0, GCornerNone);
+    graphics_context_set_text_color(ctx, text_color);
+    graphics_draw_text(ctx, label, font, GRect(5, 0, 200, 20),
+                       GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentLeft, NULL);
+
+    // Score box erases the label underneath, so the full-width left text
+    // never garbles the right-aligned score.
+    graphics_fill_rect(ctx, GRect(width - score_w - 5, 0, score_w + 5, 25),
+                       0, GCornerNone);
+    graphics_draw_text(ctx, score, font,
+                       GRect(width - score_w - 5, 0, score_w, 20),
+                       GTextOverflowModeWordWrap, GTextAlignmentRight, NULL);
+}
+
 void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
                              int selected_col) {
     GRect bounds = layer_get_bounds(layer);
-    int width = bounds.size.w;
     int height = bounds.size.h;
 
     graphics_context_set_fill_color(ctx, COLOR_BG);
@@ -27,10 +48,6 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
         status_bg_color = GColorWhite;
         status_text_color = GColorBlack;
     }
-
-    graphics_context_set_fill_color(ctx, status_bg_color);
-    graphics_fill_rect(ctx, GRect(0, 0, width, 25), 0, GCornerNone);
-    graphics_context_set_text_color(ctx, status_text_color);
 
     char left_text[32];
     // One label system for every state: same font, same rect, same offset.
@@ -63,11 +80,6 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
                  (current_player == BLACK ? "Black" : "White"),
                  is_ai ? "is thinking" : "to move");
     }
-    graphics_draw_text(ctx, left_text,
-                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                       GRect(5, 0, 200, 20),
-                       GTextOverflowModeTrailingEllipsis,
-                       GTextAlignmentLeft, NULL);
 
     char right_text[32];
     if (ui_state == GAME_OVER_STATE || ui_state == REPLAY) {
@@ -118,16 +130,8 @@ void board_layer_update_proc(Layer *layer, GContext *ctx, int selected_row,
             }
         }
     }
-    // Score box erases the turn label underneath, so the full-width
-    // left text never garbles the right-aligned score.
-    graphics_context_set_fill_color(ctx, status_bg_color);
-    graphics_fill_rect(ctx, GRect(width - score_w - 5, 0, score_w + 5, 25),
-                       0, GCornerNone);
-    graphics_context_set_text_color(ctx, status_text_color);
-    graphics_draw_text(ctx, right_text,
-                       fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-                        GRect(width - score_w - 5, 0, score_w, 20), GTextOverflowModeWordWrap,
-                       GTextAlignmentRight, NULL);
+    board_draw_status(ctx, bounds, status_bg_color, status_text_color,
+                      left_text, right_text, score_w);
 
     // Board background
     graphics_context_set_stroke_color(ctx, COLOR_GRID);
